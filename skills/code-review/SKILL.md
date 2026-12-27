@@ -159,7 +159,7 @@ After applying fixes, automatically verify them:
   - **Agent A — Architecture, Quality & Correctness** (combines agents 1-3 focus areas)
   - **Agent B — Performance, Maintainability & Testing** (combines agents 4-5 focus areas, plus checking that fixes didn't introduce new issues)
 - Each subagent's prompt MUST include the full verbatim format template from Section 2 (assembled from `~/.claude/rules/review-output-contract.md` as described there), with only the first line (the `<<shared:scope-and-context>>` fragment) replaced: "Review ONLY the following changed files/sections: [list]. Read at most 3 additional context files. Also verify that the applied fixes are correct and complete — check for regressions." All other instructions (severity guide, field format, `<<shared:findings-format>>`, `<<shared:closing-instruction>>`) remain unchanged.
-- Synthesize and present to user.
+- Synthesize and present to user. The user's go-ahead in Section 4 also covers critical and major fixes in later rounds, so apply them and start the next round without asking again. Ask first only for a fix that changes the design, scope, or public behaviour.
 - **Stop condition**: a round produces **0 critical and 0 major** findings. Minor findings do not block — note them and declare the review complete.
 - **Round 7 check-in**: there is no round cap. If round 7 (counting the initial 5-agent round) still has critical/major findings, assess whether the rounds are hitting diminishing returns: are new findings still real and serious, or repeating, shrinking, or caused by earlier fixes? Share that assessment, say whether what keeps recurring needs broader refactoring, and ask the user whether to continue.
 

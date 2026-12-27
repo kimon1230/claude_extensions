@@ -307,7 +307,7 @@ After applying fixes, automatically verify them:
   - **Agent A — Injection, Auth, Data Exposure & Secrets** (combines agents 1-3 and 5 focus areas)
   - **Agent B — Infrastructure, Supply Chain, Web & CI/CD** (agent 4, 6, and 7 focus areas, plus IaC configuration fixes if `iac_detected = true`, plus checking that fixes didn't introduce new issues or new secret leaks)
 - Each subagent's prompt MUST include the same verbatim format template from step 2 (assembled from `~/.claude/rules/review-output-contract.md` as described there), modified to say: "Review ONLY the following changed files/sections: [list]. Read at most 3 additional context files. Also verify that the applied fixes are correct and complete — check for regressions."
-- Synthesize and present to user.
+- Synthesize and present to user. The user's go-ahead in step 4 also covers critical and high fixes in later rounds, so apply them and start the next round without asking again. Ask first only for a fix that changes the design, scope, or public behaviour.
 - **Stop condition**: a round produces **0 critical and 0 high** findings. Medium/low findings do not block — note them and declare the review complete.
 - **Round 7 check-in**: there is no round cap. If round 7 (counting the initial round) still has critical/high findings, assess whether the rounds are hitting diminishing returns: are new findings still real and serious, or repeating, shrinking, or caused by earlier fixes? Share that assessment, say what keeps recurring, and ask the user whether to continue.
 

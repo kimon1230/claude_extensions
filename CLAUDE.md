@@ -20,9 +20,9 @@
 - Validate input at system boundaries; watch OWASP top 10
 - After each batch of changes: verify code quality.
   - **Formatting**: hooks handle `ruff --fix` + `black` on `.py` files — do not re-run manually.
-  - **You run**: `pytest` (confirm tests pass), `ruff check .` (lint, no fix), `mypy` (if configured).
+  - **You run**: the project's own test, lint (no fix), and type-check commands, as defined in its docs, manifest, or CI config. For Python that is usually `pytest`, `ruff check .`, and `mypy` (if configured).
   - Fix failures before moving to the next batch. If unresolvable after 3 attempts, stop — report what you tried, what failed, and the likely root cause.
-- When the goal is subjective or aesthetic ("organic layout", "like the reference", "feels right"), STOP. Ask for concrete, measurable acceptance criteria before implementing. Don't guess at creative intent.
+- When the goal is subjective or aesthetic ("organic layout", "like the reference", "feels right"), don't guess at creative intent. Before implementing, ask for concrete, measurable acceptance criteria, or offer two or three specific directions for the user to choose from.
 
 ## Shell Commands
 Paths that are computed at run time, and sed scripts beyond a plain line range, can't be checked against `blockReadsOutsideWorkingDirectories`, so each one needs manual approval.
@@ -31,7 +31,7 @@ Paths that are computed at run time, and sed scripts beyond a plain line range, 
 - Include these rules when you spawn an Explore or Plan subagent; other types already get this file.
 
 ## Planning
-For complex tasks, use plan mode (Shift+Tab). Store plans in `~/.claude/plans/<project-name>/` with descriptive filenames — nowhere else. Delete completed plans.
+For complex tasks, use plan mode (Shift+Tab). Store plans in `~/.claude/plans/<project-name>/` with descriptive filenames — nowhere else. Delete completed plans, but keep `decision-log.md`.
 
 Always run `/critical-review` on every plan before presenting it to the user.
 
@@ -40,7 +40,7 @@ For multiple related features: master plan + feature plans, run `/critical-revie
 Number batches starting at 1, never 0. If a prerequisite batch needs to be inserted later, renumber all existing batches.
 
 ## Review Iteration
-Reviews (`/critical-review`, `/code-review`, `/security-audit`) have no round cap. Keep iterating — fix, verify, re-review — until a round comes back clean, without asking permission for another round. Pause in two cases:
+Reviews (`/critical-review`, `/code-review`, `/security-audit`) have no round cap. Keep iterating — fix, verify, re-review — until a round comes back clean. The user approves fixes once, after the first round; that approval covers the fixes and re-reviews in later rounds, except a fix that changes the design, scope, or public behaviour, which needs its own approval. Also pause in two cases:
 - **Round 7** (counting the initial round): if it still isn't clean, assess whether the rounds are hitting diminishing returns, share that assessment, and ask the user whether to continue.
 - **Oscillation** (a fix re-introduces a finding an earlier round resolved): report it.
 
@@ -60,7 +60,7 @@ Each subagent re-establishes context, re-explores, and reports back, so use one 
 Skills that spawn their own subagents (`/critical-review`, `/code-review`, `/security-audit`, `/implement-batch`) are the exception; follow them as written.
 Main session owns all status/progress file updates. Subagents report findings back; main session writes them to tracking files. Never rely on subagents to update shared state directly.
 Subagents inherit the main session's tool access. If a subagent reports permission or capability issues, surface the error immediately — do not silently retry or fall back to main session.
-Always paste the full task text into subagent prompts — never make subagents read plan files or inherit the main session's conversation context. The coordinator constructs exactly what the subagent needs. This prevents context pollution and keeps the main session lean.
+Always paste the full task text into subagent prompts — never make subagents read plan files (except `/critical-review`, whose reviewers read the plan under review) or inherit the main session's conversation context. The coordinator constructs exactly what the subagent needs. This prevents context pollution and keeps the main session lean.
 
 ## Task Delivery States
 Mental model for non-trivial task progression. Not a rigid framework — no enforcement machinery. The value is having named states so `/save` can reference them and the user can see where work stands.

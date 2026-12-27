@@ -53,8 +53,8 @@ This skill must only be invoked from the main session, never from a subagent.
    - Resolve any conflicts between agents' work
 
    **4c. Validation:**
-   - Run the full test suite: `pytest` (hooks already handle formatting, so don't re-run `ruff --fix` or `black`)
-   - Run lint/typecheck: `ruff check .` and `mypy` (if configured)
+   - Run the project's full test suite, using the command from its docs, manifest, or CI config (for Python, usually `pytest`)
+   - Run the project's lint and type-check commands (for Python, usually `ruff check .` and `mypy`, if configured). Hooks already format `.py` files, so don't re-run `ruff --fix` or `black`
    - Report: total tests pass/fail/skip, coverage percentage, any new failures
 
 5. **If tests or quality checks fail:**
@@ -69,6 +69,4 @@ This skill must only be invoked from the main session, never from a subagent.
    - Test count and coverage
    - Key decisions or judgment calls made
    - Next batch ready to start (or: what blocks it)
-   - *(If batch ≥ 3: Consider starting a new session after resolution to reclaim context budget.)*
-
-7. **Auto-save**: After completing the summary, invoke `/save` to checkpoint progress. If this was batch 3 or later, recommend starting a new session for the next batch to reclaim context budget.
+7. **Auto-save**: After completing the summary, invoke `/save` to checkpoint progress.

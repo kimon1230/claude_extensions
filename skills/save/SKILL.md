@@ -70,7 +70,7 @@ This skill must only be invoked from the main session, never from a subagent.
    - **Last Updated**: timestamp
    - **Version History**: table of released versions with features (if applicable)
    - **Phase Progress**: table of completed items with status and key files touched
-   - **Plans on Disk**: paths to active/completed plan files with status
+   - **Plans on Disk**: paths to active plan files with status; list completed plans as "completed, deleted"
    - **Test Results**: latest pass/fail/skip counts, coverage, lint status
    - **Next Steps**: what comes next
    - **Deferred Work**: backlog items with references to where they're documented
@@ -79,7 +79,7 @@ This skill must only be invoked from the main session, never from a subagent.
    **If the file already exists**, read it first and update the sections that changed this session:
    - Add new rows to phase/version tables for completed work
    - Update test results with latest counts
-   - Update plans on disk (add new plans, mark completed ones)
+   - Update plans on disk (add new plans; mark a completed plan "completed, deleted" once its file is gone)
    - Update next steps to reflect current state
    - Update git state if relevant
    - Update last updated timestamp

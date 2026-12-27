@@ -39,9 +39,9 @@ This skill must only be invoked from the main session, never from a subagent.
    - If a subagent returned zero findings, note that to the user
    - Present a consolidated list to the user
 
-4. If the user approves incorporating feedback: **the main session** (not a subagent) updates the plan document with a new revision and notes what changed.
+4. If the user approves incorporating feedback: **the main session** (not a subagent) updates the plan document with a new revision and notes what changed. This approval also covers fixes in later rounds, except a fix that changes the plan's design, scope, or public behaviour; ask before applying one of those.
 
-5. **Decision logging** (runs after every user response — approval, rejection, or deferral):
+5. **Decision logging** (runs after every user response — approval, rejection, or deferral — and after each later round, for fixes applied under the round 1 approval):
    Append each decision to `~/.claude/plans/<project-name>/decision-log.md`. Create the file if it doesn't exist. Append-only — never overwrite existing entries. Format per entry:
    ```
    ## YYYY-MM-DD — [Plan filename]
@@ -56,7 +56,7 @@ This skill must only be invoked from the main session, never from a subagent.
      - **Agent A — Correctness, Logic & Edge Cases**
      - **Agent B — Feasibility, Testing & Completeness**
    - Each subagent's prompt MUST include the same verbatim format template from step 2, modified to say: "Review ONLY the following changed sections: [list sections]. Read at most 3 source files relevant to the changes."
-   - Synthesize, present to user, apply approved fixes, increment revision.
+   - Synthesize, present to user, apply fixes covered by the approval in step 4, increment revision, and continue without waiting for a reply.
    - **Stop condition**: a round produces **0 critical and 0 major** findings. Minor-only findings do not block — note them and declare the plan ready.
    - **Round 7 check-in**: there is no round cap. If round 7 (counting the initial round) still has critical/major findings, assess whether the rounds are hitting diminishing returns: are new findings still real and serious, or repeating, shrinking, or caused by earlier fixes? Share that assessment, say whether the plan needs structural rework rather than incremental fixes, and ask the user whether to continue.
 
