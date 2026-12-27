@@ -16,7 +16,7 @@ a. If the user specified file paths, directories, or a description of what to re
 b. If the user said "review my changes" or similar, use `git diff HEAD` (unstaged + staged) and `git diff --cached` as the scope. If no changes exist, tell the user and stop.
 c. If no scope is specified, ask the user: "What should I review? Options: specific files/directories, recent changes (`git diff`), or the entire project."
 d. For entire-project scope, identify all source files (exclude vendored/generated code, build artifacts, lock files, and test fixtures). Prioritize by security relevance: route definitions, API handlers, middleware, auth modules, database access layers, and configuration files. Distribute files across agents by relevance to each agent's domain.
-e. Confirm scope with the user before proceeding: "I'll run a security audit on [scope description]. Correct?"
+e. State the scope and proceed: "Running a security audit on [scope description]." Ask first only if the scope is ambiguous or is the entire project, which is the most expensive case.
 
 ### Web Application Detection
 
@@ -50,9 +50,9 @@ Append a compliance note to the threat context passed to each relevant agent:
 
 ## 2. Round 1 — Spawn Parallel Subagents
 
-Spawn 6 subagents for all projects (Agents 1-5 and 7). If `web_app = true`, also spawn Agent 6 (7 total). If `iac_detected = true`, add up to 20 IaC files to Agent 4's scope (prioritize root modules and files containing `resource`/`data` blocks) — these must be included in the scope shown to the user in step (e) for confirmation, not added silently.
+Spawn 6 subagents for all projects (Agents 1-5 and 7). If `web_app = true`, also spawn Agent 6 (7 total). If `iac_detected = true`, add up to 20 IaC files to Agent 4's scope (prioritize root modules and files containing `resource`/`data` blocks) — tell the user which IaC files were added to the scope; don't add them silently.
 
-Spawn all subagents on the **latest, most capable model** available — omit the per-agent `model` override so each inherits the session's model rather than pinning a version-specific name. Do **not** add an override that downgrades the breadth passes (4, 5, 6, 7) to a cheaper tier such as `sonnet` (measured 2026-06-11: sonnet's false-positive rate in breadth slots cost more verification time than its savings), and **never** default any agent to `haiku` — these prompts require rejecting rationalizations and reading carefully, where haiku is materially weaker; use it only as an explicit opt-in after a measured comparison. (`CLAUDE_CODE_SUBAGENT_MODEL`, if set in the environment Claude launches subagents under, overrides the inherited model.)
+Omit the per-agent `model` override so each subagent inherits the session's model, and don't downgrade any of them to a cheaper tier: these prompts require careful reading and rejecting rationalizations, and a weaker model's false positives cost more verification time than it saves. (`CLAUDE_CODE_SUBAGENT_MODEL`, if set in the environment Claude launches subagents under, overrides the inherited model.)
 
 For Agent 5 (secrets), always include these files in scope regardless of user-specified scope (if they exist): `.env*`, `*.env`, `docker-compose*.yml`, `Dockerfile*`, `.github/workflows/*.yml`, `.gitlab-ci.yml`, `Jenkinsfile`, `.gitignore`, `.pre-commit-config.yaml`, and any config files matching `*config*`, `*settings*`, `*secret*`. Note: Agent 5 scans CI configs for hardcoded secrets/credentials only — security tooling presence is Agent 7's concern.
 
@@ -140,8 +140,6 @@ For Agent 5 (secrets), always include these files in scope regardless of user-sp
   - **Encryption gaps**: Storage without encryption-at-rest, EBS without KMS, RDS without encryption, missing TLS on listeners.
   - **Hardcoded values**: AMI IDs, account IDs, IP addresses, ARNs that should be variables. Secrets in `tfvars` or CF parameters with `NoEcho: false`.
   - **Kubernetes specifics** (if applicable): Containers as root, privileged mode, missing resource limits, `hostNetwork: true`, `automountServiceAccountToken` not disabled, `:latest` image tags.
-
-  When `iac_detected = true`, Agent 4's finding limit increases to **max 15** to accommodate infrastructure findings alongside its existing scope.
 
 - **Agent 5 — Secrets & Sensitive Data Leakage**: This agent performs a dedicated secrets scan. It MUST:
 
@@ -272,12 +270,7 @@ For Agent 5 (secrets), always include these files in scope regardless of user-sp
 > - "It only runs in CI" — CI environments have secrets, network access, and deploy permissions
 > - "The algorithm is widely used / industry standard" — widespread adoption ≠ secure in context; watch for dismissals like "we use bcrypt — except this one legacy endpoint" that concede the exception while waving it off
 >
-> **Red Flags — STOP and Re-examine** — If you catch yourself thinking any of these, stop and reconsider:
-> - "This looks like standard auth code, probably fine" — STOP. Auth code is where the most critical bugs live.
-> - "I don't see any obvious injection points" — STOP. The non-obvious ones are the ones that ship to production.
-> - "The input is coming from another internal service" — STOP. Internal services get compromised. Validate at every trust boundary.
-> - "This crypto code matches common patterns" — STOP. Common patterns are commonly misused. Verify parameters, modes, and key sizes.
-> - "I've already checked this type of issue in another file" — STOP. Each file has its own context. Check again.
+> **Red Flags**: Read auth code closely even when it looks standard, because the most critical bugs live there. Look past the obvious injection points; the non-obvious ones are what ship to production. Check validation at every trust boundary, including input from internal services, which can be compromised. For crypto code, verify parameters, modes, and key sizes even when the pattern is familiar. Check each file for an issue type in its own context, even if you already checked for it elsewhere.
 >
 > <<shared:closing-instruction>>
 
@@ -310,13 +303,13 @@ If the user wants to fix issues:
 ## 5. Follow-Up Rounds
 
 After applying fixes, automatically verify them:
-- Spawn **2 parallel subagents** that review ONLY the changed code and its immediate context, **both on the latest, most capable model** (omit the `model` override so they inherit the session model; fix verification is high-stakes — don't downgrade to a cheaper tier; `CLAUDE_CODE_SUBAGENT_MODEL` overrides if set):
+- Spawn **2 parallel subagents** that review ONLY the changed code and its immediate context (omit the `model` override so they inherit the session model; fix verification is high-stakes — don't downgrade to a cheaper tier; `CLAUDE_CODE_SUBAGENT_MODEL` overrides if set):
   - **Agent A — Injection, Auth, Data Exposure & Secrets** (combines agents 1-3 and 5 focus areas)
   - **Agent B — Infrastructure, Supply Chain, Web & CI/CD** (agent 4, 6, and 7 focus areas, plus IaC configuration fixes if `iac_detected = true`, plus checking that fixes didn't introduce new issues or new secret leaks)
-- Each subagent's prompt MUST include the same verbatim format template from step 2 (assembled from `~/.claude/rules/review-output-contract.md` as described there), modified to say: "Review ONLY the following changed files/sections: [list]. Read at most 3 additional context files. Max 5 items. Also verify that the applied fixes are correct and complete — check for regressions."
+- Each subagent's prompt MUST include the same verbatim format template from step 2 (assembled from `~/.claude/rules/review-output-contract.md` as described there), modified to say: "Review ONLY the following changed files/sections: [list]. Read at most 3 additional context files. Also verify that the applied fixes are correct and complete — check for regressions."
 - Synthesize and present to user.
 - **Stop condition**: a round produces **0 critical and 0 high** findings. Medium/low findings do not block — note them and declare the review complete.
-- **Safety valve**: max 3 follow-up rounds. If critical/high issues persist, STOP — report what keeps recurring and flag to the user.
+- **Round 7 check-in**: there is no round cap. If round 7 (counting the initial round) still has critical/high findings, assess whether the rounds are hitting diminishing returns: are new findings still real and serious, or repeating, shrinking, or caused by earlier fixes? Share that assessment, say what keeps recurring, and ask the user whether to continue.
 
 ## 6. Completion
 

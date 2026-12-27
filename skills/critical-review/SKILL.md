@@ -14,9 +14,9 @@ This skill must only be invoked from the main session, never from a subagent.
    a. If the user specified a file path or plan name, use that.
    b. Else determine the project name: check `origin` git remote (parse last path component, strip `.git`) → git root basename → working directory basename. If ambiguous, ask the user.
    c. List files in `~/.claude/plans/<project-name>/`, sorted by modification time (most recent first). If the directory does not exist or contains no `.md` files, tell the user: "No plan files found in `~/.claude/plans/<project-name>/`. Please specify a file path to review." and stop.
-   d. Confirm with the user: "I'll review `<filename>`. Correct?"
+   d. If the user named the file or you just wrote the plan, say which file you're reviewing and proceed. If you picked it from the list in step c, confirm first: "I'll review `<filename>`. Correct?"
 
-2. **Round 1 — Spawn 4 parallel subagents** (all four on the **latest, most capable model** — omit the `model` override so each inherits the session model rather than pinning a version-specific name; plan adjudication is precision work where a weaker model's false positives cost more verification time than the savings, so don't downgrade to a cheaper tier; `CLAUDE_CODE_SUBAGENT_MODEL` overrides if set):
+2. **Round 1 — Spawn 4 parallel subagents** (omit the `model` override so each inherits the session model; plan adjudication is precision work where a weaker model's false positives cost more verification time than the savings, so don't downgrade to a cheaper tier; `CLAUDE_CODE_SUBAGENT_MODEL` overrides if set):
    - **Agent 1 — Correctness & Logic**: Logic errors, wrong assumptions, API misuse, spec violations, contradictions within the plan.
    - **Agent 2 — Edge Cases & Robustness**: Boundary conditions, empty/malformed inputs, error handling gaps, crash scenarios, encoding/Unicode issues.
    - **Agent 3 — Feasibility & Performance**: Over-engineering, unrealistic scope, dependency risks, library limitations, performance concerns, scaling issues.
@@ -25,7 +25,7 @@ This skill must only be invoked from the main session, never from a subagent.
    **Each subagent's prompt MUST include these instructions verbatim:**
    > Read the target plan document. Read at most 5 source files directly relevant to your review — prefer files explicitly named in the plan. Do NOT read the entire codebase.
    >
-   > Return findings as a numbered list, max 10 items, highest severity first. Each item must have exactly these fields:
+   > Return findings as a numbered list, highest severity first. Each item must have exactly these fields:
    > - **Severity**: critical | major | minor
    > - **Location**: file path and section/function name
    > - **Issue**: one-sentence description
@@ -52,13 +52,13 @@ This skill must only be invoked from the main session, never from a subagent.
    ```
 
 6. **Iterate until clean.** After applying fixes, automatically start the next round:
-   - Spawn **2 parallel subagents** that review ONLY the sections changed in the latest revision, **both on the latest, most capable model** (omit the `model` override so they inherit the session model; fix verification is high-stakes — don't downgrade to a cheaper tier; `CLAUDE_CODE_SUBAGENT_MODEL` overrides if set):
+   - Spawn **2 parallel subagents** that review ONLY the sections changed in the latest revision (omit the `model` override so they inherit the session model; fix verification is high-stakes — don't downgrade to a cheaper tier; `CLAUDE_CODE_SUBAGENT_MODEL` overrides if set):
      - **Agent A — Correctness, Logic & Edge Cases**
      - **Agent B — Feasibility, Testing & Completeness**
-   - Each subagent's prompt MUST include the same verbatim format template from step 2, modified to say: "Review ONLY the following changed sections: [list sections]. Read at most 3 source files relevant to the changes. Max 5 items."
+   - Each subagent's prompt MUST include the same verbatim format template from step 2, modified to say: "Review ONLY the following changed sections: [list sections]. Read at most 3 source files relevant to the changes."
    - Synthesize, present to user, apply approved fixes, increment revision.
    - **Stop condition**: a round produces **0 critical and 0 major** findings. Minor-only findings do not block — note them and declare the plan ready.
-   - **Safety valve**: max 7 total rounds (1 initial + 6 follow-ups). If critical/major issues persist after 7 rounds, STOP — report what keeps recurring and flag to the user that the plan may need structural rework rather than incremental fixes.
+   - **Round 7 check-in**: there is no round cap. If round 7 (counting the initial round) still has critical/major findings, assess whether the rounds are hitting diminishing returns: are new findings still real and serious, or repeating, shrinking, or caused by earlier fixes? Share that assessment, say whether the plan needs structural rework rather than incremental fixes, and ask the user whether to continue.
 
 7. When the stop condition is met, inform the user the review is complete and the plan is ready for implementation. Do not begin implementation unless the user explicitly requests it.
 

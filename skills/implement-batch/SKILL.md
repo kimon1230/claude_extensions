@@ -25,10 +25,10 @@ This skill must only be invoked from the main session, never from a subagent.
    - **Complexity gate**: Before spawning subagents, check each task. Flag a task as "likely too complex for a single subagent" if it meets any 2 of these 3 conditions: touches >5 files, has >3 acceptance criteria, has cross-module dependencies. Present the flag to the user with a recommendation to split. Not a hard gate — the user can override and proceed.
 
 3. **Spawn parallel subagents for independent modules:**
-   - Spawn each implementer on the **latest, most capable model** available — omit the per-agent `model` override so each inherits the session's model rather than pinning a version-specific name. Don't downgrade to a cheaper tier. (`CLAUDE_CODE_SUBAGENT_MODEL`, if set in the environment Claude launches subagents under, overrides the inherited model.)
+   - Omit the per-agent `model` override so each implementer inherits the session's model. Don't downgrade to a cheaper tier. (`CLAUDE_CODE_SUBAGENT_MODEL`, if set in the environment Claude launches subagents under, overrides the inherited model.)
    - Each subagent receives: the plan section for its module, relevant existing source files, and the project's testing conventions
    - **Each subagent's prompt MUST include these instructions verbatim:**
-     > Implement the specified module per the plan. Also write comprehensive tests targeting 100% coverage of the new code.
+     > Implement the specified module per the plan. Also write tests for every public API path of the new code. Aim for high coverage, but don't pad with trivial tests for `__repr__`, constants, or simple pass-throughs.
      >
      > Follow existing project conventions for: file layout, naming, imports, docstrings, type hints.
      >
@@ -46,20 +46,14 @@ This skill must only be invoked from the main session, never from a subagent.
      - `STATUS: DONE_WITH_CONCERNS` → read concerns, re-read affected files, decide whether to accept or add to failure list. Do not silently ignore concerns.
      - `STATUS: NEEDS_CONTEXT` → provide missing context, re-dispatch the subagent for the same module (max 1 re-dispatch; if the subagent returns `NEEDS_CONTEXT` again, treat as `BLOCKED`).
      - `STATUS: BLOCKED` → add to failure list in step 5.
-   - **Completion contradiction detection**: Scan accepted subagents' summary sections (Files created, Files modified, Test count, Open questions) for contradiction patterns. Heuristic exclusion: skip matches inside triple-backtick fenced code blocks only; inline single-backtick spans are NOT excluded. Patterns to flag:
-     - "requires manual" / "manual step needed" / "manually run"
-     - "could not complete" / "unable to" / "cannot be automated"
-     - "TODO" / "FIXME" / "placeholder" (in subagent's own prose, not in quoted code)
-     - "skipped" / "deferred" / "left as-is" for items that were in scope
-     - "should work" / "probably works" / "untested" for claimed completions
-     If a contradiction is detected: re-read the specific files the subagent modified. If real, add to failure list in step 5. If ambiguous after one read pass, treat as failure — do not loop.
+   - **Completion contradiction detection**: Check each accepted subagent's report for signs that in-scope work is unfinished: manual steps left over, placeholders, skipped or deferred items, or completions it calls untested. If you find one, re-read the files that subagent modified. If it's real, or still unclear after one read, add it to the failure list in step 5.
 
    **4b. Consistency review:**
    - Review accepted agents' output for naming conflicts, import mismatches, duplicated code
    - Resolve any conflicts between agents' work
 
    **4c. Validation:**
-   - Run the full test suite: `pytest` (do not duplicate what hooks cover)
+   - Run the full test suite: `pytest` (hooks already handle formatting, so don't re-run `ruff --fix` or `black`)
    - Run lint/typecheck: `ruff check .` and `mypy` (if configured)
    - Report: total tests pass/fail/skip, coverage percentage, any new failures
 

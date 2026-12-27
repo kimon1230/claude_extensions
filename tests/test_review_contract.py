@@ -22,7 +22,7 @@ SCOPE_FRAGMENT = (
     "Read the files in scope. For context, you may read up to 5 additional files"
 )
 FINDINGS_FRAGMENT = (
-    "Return findings as a numbered list, max 10 items, highest severity first. "
+    "Return findings as a numbered list, highest severity first. "
     "Each item must have exactly these fields:"
 )
 CLOSING_FRAGMENT = (

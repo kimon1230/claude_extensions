@@ -15,7 +15,7 @@ This skill must only be invoked from the main session, never from a subagent.
    d. Else use the basename of the current working directory.
    e. If still ambiguous, ask the user.
 
-2. **Capture test state** (do NOT run tests yourself — a Stop hook already runs pytest automatically):
+2. **Capture test state** (do NOT run tests yourself; the Stop hook runs pytest only in some Python projects and you don't see its result, so don't rely on it here):
    - If tests ran recently in this session, reference those results (pass/fail counts).
    - If no test results are available, record "No test results available this session."
    - Do NOT invent results.

@@ -149,14 +149,14 @@ Two guards share the `PreToolUse(Bash)` matcher (both run in parallel; most-rest
 
 ### Subagent model selection in review skills
 
-The multi-agent skills no longer pin a model per spawned subagent. Every subagent runs on the **latest, most capable model available**: the skills omit the Agent tool's `model` parameter so each subagent inherits the session's model rather than naming a version-specific model (which gets discontinued — e.g. `fable`). They must not be downgraded to a cheaper tier: breadth slots dropped `sonnet` after a measured comparison (2026-06-11) where its false-positive rate cost more main-session verification time than the model savings, and `haiku` is never a default — these prompts require rejecting rationalizations and careful reading, where it is materially weaker.
+The multi-agent skills don't pin a model per spawned subagent. Every subagent runs on the **session's model**: the skills omit the Agent tool's `model` parameter so each subagent inherits the session's model rather than naming a version-specific model (which gets discontinued — e.g. `fable`). They must not be downgraded to a cheaper tier: breadth slots dropped `sonnet` after a measured comparison (2026-06-11) where its false-positive rate cost more main-session verification time than the model savings, and `haiku` is never a default — these prompts require rejecting rationalizations and careful reading, where it is materially weaker.
 
 | Skill | Subagent model |
 |-------|----------------|
-| `/code-review` | latest model, inherited (all 5 agents + both follow-up agents) |
-| `/security-audit` | latest model, inherited (all 7 agents + both follow-up agents) |
-| `/critical-review` | latest model, inherited (all four Round-1 agents + both follow-up agents) |
-| `/implement-batch` | latest model, inherited (all implementers) |
+| `/code-review` | session model, inherited (all 5 agents + both follow-up agents) |
+| `/security-audit` | session model, inherited (all 7 agents + both follow-up agents) |
+| `/critical-review` | session model, inherited (all four Round-1 agents + both follow-up agents) |
+| `/implement-batch` | session model, inherited (all implementers) |
 
 Synthesis runs in the main session, so it already uses whatever model the session runs (no `model` param to set). Setting `CLAUDE_CODE_SUBAGENT_MODEL` in the environment Claude launches subagents under overrides the inherited model for every subagent above.
 

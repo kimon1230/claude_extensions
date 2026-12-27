@@ -36,7 +36,7 @@ own scale.
 
 ## <<shared:findings-format>> — transition into the per-skill field list
 
-> Return findings as a numbered list, max 10 items, highest severity first. Each item must have exactly these fields:
+> Return findings as a numbered list, highest severity first. Each item must have exactly these fields:
 
 ## <<shared:closing-instruction>> — prompt close
 

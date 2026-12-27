@@ -2,6 +2,26 @@
 
 All notable changes to this project will be documented in this file.
 
+## [0.11]
+
+Instruction-file update from a prompt audit against Claude Opus 5.6. No hook or installer changes.
+
+### Changed
+
+- **Reviews have no round cap**: new `CLAUDE.md` Review Iteration section, with `/code-review`, `/critical-review`, and `/security-audit` updated to match. Rounds continue until one comes back clean, replacing the old limits of 3 follow-up rounds (7 total for `/critical-review`). If round 7 still isn't clean, Claude assesses whether returns are diminishing and asks whether to continue. The section also defines what counts as clean and requires weighing each fix against the risk it removes.
+- **Reviewers report every finding**: removed the per-subagent limits (10 items, 5 in follow-up rounds, 15 for infrastructure audits), which also contradicted each other in follow-up prompts.
+- **Fewer scope confirmations**: `/code-review` and `/security-audit` state the scope and start, asking first only when it is ambiguous or covers the entire project. `/critical-review` asks only when it picked the plan file itself. `/security-audit` still reports any infrastructure files it adds to the scope.
+- **`CLAUDE.md` subagent guidance**: delegate only large, independent work instead of preferring subagents by default. Skills that spawn their own subagents are unaffected. The Shell Commands rules now go only into Explore and Plan subagent prompts, which start without `CLAUDE.md`.
+- **`CLAUDE.md` context handling**: after context is compacted, save unsaved decisions and continue, instead of saving and stopping.
+- **`/implement-batch`**: implementers aim for high coverage without padding, matching `CLAUDE.md`, instead of targeting 100%. The check for unfinished work is a judgment call rather than a phrase list, and the validation step makes clear that `pytest` must be run.
+- **Calmer wording**: removed all-caps emphasis from the `CLAUDE.md` hard rules and the Python and JavaScript rules, and condensed the review skills' "Red Flags" lists into short paragraphs. Skills now say that subagents inherit the session's model, without naming specific models.
+- **`rules/javascript.md`**: recognizes `bun.lock`, exempts `.cjs`/`.cts` files from the ES modules rule, and drops general advice the model already follows.
+
+### Fixed
+
+- **`rules/shell.md` and `rules/python.md`** no longer describe files that exist only in this repo; both rules load in every project. A one-off rule about calculations was also removed from `rules/shell.md`.
+- **`/save`** no longer claims that the Stop hook always runs pytest. It runs only in some Python projects, and Claude doesn't see the result.
+
 ## [0.10]
 
 **Existing installs:** re-run `install.sh` to pick up the new `Grep` matcher and the `git-guard` hook (re-merges `settings.json`). If `~/.claude/skills`, `hooks`, or `rules` are whole-directory symlinks into the repo (very early installs), migrate them first as described in README **Upgrading**.

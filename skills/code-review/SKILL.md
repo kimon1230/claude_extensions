@@ -15,7 +15,7 @@ a. If the user specified file paths, directories, or a description of what to re
 b. If the user said "review my changes" or similar, use `git diff HEAD` (unstaged + staged) and `git diff --cached` as the scope. Include full file context for changed functions, not just the diff hunks. If no changes exist, tell the user and stop.
 c. If no scope is specified, ask the user: "What should I review? Options: specific files/directories, recent changes (`git diff`), or the entire project."
 d. For entire-project scope, identify all source files (exclude vendored/generated code, build artifacts, lock files, and test fixtures). Prioritize by architectural significance: import fan-in/fan-out, file size, and recent change frequency. Distribute files across agents by relevance to each agent's domain.
-e. Confirm scope with the user before proceeding: "I'll code-review [scope description]. Correct?"
+e. State the scope and proceed: "Code-reviewing [scope description]." Ask first only if the scope is ambiguous or is the entire project, which is the most expensive case.
 
 ### Language & Project Detection
 
@@ -35,7 +35,7 @@ Language detection shapes agent behavior — agents should apply language-idioma
 
 ## 2. Round 1 — Spawn Parallel Subagents
 
-Spawn 5 subagents on the **latest, most capable model** available — omit the per-agent `model` override so each subagent inherits the session's model rather than pinning a version-specific name. Do **not** add an override that downgrades the breadth passes (Quality/Readability, Performance, Maintainability) to a cheaper tier such as `sonnet`: measured 2026-06-11, sonnet's false-positive rate in these slots cost more main-session verification time than its savings. (`CLAUDE_CODE_SUBAGENT_MODEL`, if set in the environment Claude launches subagents under, overrides the inherited model.)
+Spawn 5 subagents. Omit the per-agent `model` override so each inherits the session's model, and don't downgrade any of them to a cheaper tier: a weaker model's false positives cost more main-session verification time than it saves. (`CLAUDE_CODE_SUBAGENT_MODEL`, if set in the environment Claude launches subagents under, overrides the inherited model.)
 
 Each agent reviews from a **senior distinguished engineer's perspective** — not looking for vulnerabilities (that's `/security-audit`), but evaluating whether this code is well-designed, maintainable, and correct.
 
@@ -120,12 +120,7 @@ Each agent reviews from a **senior distinguished engineer's perspective** — no
 > - "It's how the old code did it" — legacy patterns aren't automatically correct; evaluate on merit
 > - "Performance doesn't matter here" — maybe, but O(n²) in a loop is still a bug waiting for data growth
 >
-> **Red Flags — STOP and Re-examine** — If you catch yourself thinking any of these, stop and reconsider:
-> - "This file looks fine, I'll skim it" — STOP. Read it. Skimming misses subtle bugs.
-> - "The function is small, it can't have issues" — STOP. Size doesn't correlate with correctness.
-> - "I haven't read all files in scope yet, but I'll stop early" — STOP. Finish reading the full scope before concluding. Hitting the 10-item cap is fine; abandoning unread files is not.
-> - "This is just boilerplate / glue code" — STOP. Glue code is where integration bugs hide.
-> - "I don't fully understand this, but it looks okay" — STOP. If you don't understand it, you can't review it. Read the context.
+> **Red Flags**: Read every file in scope before concluding. Include small functions and glue code, where integration bugs hide. If you don't understand a piece of code, read its context before judging it.
 >
 > <<shared:closing-instruction>>
 
@@ -160,13 +155,13 @@ If the user wants to fix issues:
 ## 5. Follow-Up Rounds
 
 After applying fixes, automatically verify them:
-- Spawn **2 parallel subagents** that review ONLY the changed code and its immediate context, **both on the latest, most capable model** (omit the `model` override so they inherit the session model; fix verification is high-stakes — don't downgrade to a cheaper tier; `CLAUDE_CODE_SUBAGENT_MODEL` overrides if set):
+- Spawn **2 parallel subagents** that review ONLY the changed code and its immediate context (omit the `model` override so they inherit the session model; fix verification is high-stakes — don't downgrade to a cheaper tier; `CLAUDE_CODE_SUBAGENT_MODEL` overrides if set):
   - **Agent A — Architecture, Quality & Correctness** (combines agents 1-3 focus areas)
   - **Agent B — Performance, Maintainability & Testing** (combines agents 4-5 focus areas, plus checking that fixes didn't introduce new issues)
-- Each subagent's prompt MUST include the full verbatim format template from Section 2 (assembled from `~/.claude/rules/review-output-contract.md` as described there), with only the first line (the `<<shared:scope-and-context>>` fragment) replaced: "Review ONLY the following changed files/sections: [list]. Read at most 3 additional context files. Max 5 items. Also verify that the applied fixes are correct and complete — check for regressions." All other instructions (severity guide, field format, `<<shared:findings-format>>`, `<<shared:closing-instruction>>`) remain unchanged.
+- Each subagent's prompt MUST include the full verbatim format template from Section 2 (assembled from `~/.claude/rules/review-output-contract.md` as described there), with only the first line (the `<<shared:scope-and-context>>` fragment) replaced: "Review ONLY the following changed files/sections: [list]. Read at most 3 additional context files. Also verify that the applied fixes are correct and complete — check for regressions." All other instructions (severity guide, field format, `<<shared:findings-format>>`, `<<shared:closing-instruction>>`) remain unchanged.
 - Synthesize and present to user.
 - **Stop condition**: a round produces **0 critical and 0 major** findings. Minor findings do not block — note them and declare the review complete.
-- **Safety valve**: max 3 follow-up rounds (not counting the initial 5-agent round). If critical/major issues persist after 3 rounds, STOP — report what keeps recurring and flag that the recurring issues may require broader refactoring beyond the current review scope. Present remaining findings as a reference list.
+- **Round 7 check-in**: there is no round cap. If round 7 (counting the initial 5-agent round) still has critical/major findings, assess whether the rounds are hitting diminishing returns: are new findings still real and serious, or repeating, shrinking, or caused by earlier fixes? Share that assessment, say whether what keeps recurring needs broader refactoring, and ask the user whether to continue.
 
 ## 6. Completion
 

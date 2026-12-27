@@ -6,7 +6,7 @@ paths:
 # Python Projects
 
 ## Virtual Environment Usage
-**IMPORTANT:** Always use the project's virtual environment Python interpreter.
+Always use the project's virtual environment Python interpreter.
 
 ```bash
 # Correct - use venv (POSIX)
@@ -20,7 +20,7 @@ paths:
 python3 script.py
 ```
 
-On Windows a virtualenv puts its interpreter and tools under `.venv\Scripts\*.exe`, not `.venv/bin/`. Code that locates venv tools must branch on the OS (see `hooks/lib/platformutil.py`).
+On Windows a virtualenv puts its interpreter and tools under `.venv\Scripts\*.exe`, not `.venv/bin/`. Code that locates venv tools must branch on the OS.
 
 ## Atomic Edits Around Hooks
 A PostToolUse hook runs `ruff --fix` + `black` after every Edit/Write on `.py` files. Edits must be self-consistent — never add an import in one edit and its usage in a later edit, because ruff will remove the "unused" import in between. Combine imports with their first usage in a single edit.
